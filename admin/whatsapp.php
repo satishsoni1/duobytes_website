@@ -16,7 +16,7 @@ if (!wa_configured()): ?>
 <?php endif; endif; ?>
 <div class="wa" id="wa" data-open="<?= e(wa_norm((string)($_GET['to'] ?? ''))) ?>">
   <aside class="wa-list card">
-    <div class="wa-new"><input id="waSearch" placeholder="Search or new number (98XXXXXXXX)"><button class="btn sm" id="waNew">New chat</button></div>
+    <div class="wa-new"><input id="waSearch" placeholder="Search name or number"><button class="btn sm" id="waNew">New chat</button></div>
     <div id="waChats" class="wa-chats"><p class="muted small">Loading…</p></div>
   </aside>
   <section class="wa-thread card">

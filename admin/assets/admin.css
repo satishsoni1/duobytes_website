@@ -82,6 +82,7 @@ fieldset{border:1px solid var(--line);border-radius:8px;padding:10px 14px;displa
 
 /* whatsapp inbox */
 .wa{display:grid;grid-template-columns:320px 1fr;gap:18px;height:calc(100vh - 150px);min-height:480px}
+.main>.alert~.wa{height:calc(100vh - 230px)}
 .wa .card{margin:0;padding:0;display:flex;flex-direction:column;overflow:hidden}
 .wa-new{display:flex;gap:6px;padding:12px;border-bottom:1px solid var(--line)}
 .wa-chats{overflow:auto;flex:1}
@@ -139,6 +140,21 @@ input[type=radio]{width:auto}
   .wa .wa-thread{display:none}
   .wa.open .wa-list{display:none}.wa.open .wa-thread{display:flex}
   .wa-back{display:block}
+  body:has(.wa.open) .wa-tabs,body:has(.wa.open) .main>.alert{display:none}
+  .main>.alert~.wa{height:calc(100dvh - 160px)}
+  .main>.wa.open,.main>.alert~.wa.open{height:calc(100dvh - 76px)}
+  /* template list as cards */
+  .tbl.stack-m tr:first-child{display:none}
+  .tbl.stack-m tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:12px 2px;border-bottom:1px solid var(--line)}
+  .tbl.stack-m td{display:block;border:0;padding:0}
+  .tbl.stack-m td:nth-child(1){flex:1 1 55%;min-width:0;overflow-wrap:anywhere}
+  .tbl.stack-m td:nth-child(4){order:0;flex:0 0 40%;text-align:right}
+  .tbl.stack-m td:nth-child(1){order:-1}
+  .tbl.stack-m td:nth-child(2),.tbl.stack-m td:nth-child(3){color:var(--muted);font-size:12.5px}
+  .tbl.stack-m td:nth-child(2)::after{content:" ·"}
+  .tbl.stack-m td:nth-child(2){order:1}.tbl.stack-m td:nth-child(3){order:2;flex:1}
+  .tbl.stack-m td:nth-child(5){order:3;flex-basis:100%;max-width:none;background:#FAFBFD;border-radius:8px;padding:8px 10px}
+  .tbl.stack-m td:nth-child(6){order:4;flex-basis:100%;display:flex;gap:18px;align-items:center}.tbl.stack-m td:nth-child(6) br{display:none}
   .wa-head{padding:10px 12px;flex-wrap:wrap}.wa-head span.small{display:block;margin:0}
   .wa-head #waWin{font-size:11px}
   .wa-chat{padding:12px 14px}

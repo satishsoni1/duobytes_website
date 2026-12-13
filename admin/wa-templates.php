@@ -76,7 +76,7 @@ if ($err): ?><div class="alert err"><?= e($err) ?> <a href="settings.php">Settin
 
 <section class="card"><div class="card-h"><h2>Message templates (<?= count($tpls) ?>)</h2><a href="#new" class="btn sm">New template</a></div>
   <p class="muted small">Only approved templates can start a conversation or run a campaign. Marketing templates are charged per message by Meta.</p>
-  <div class="scroll"><table class="tbl"><tr><th>Name</th><th>Language</th><th>Category</th><th>Status</th><th>Message</th><th></th></tr>
+  <div class="scroll"><table class="tbl stack-m"><tr><th>Name</th><th>Language</th><th>Category</th><th>Status</th><th>Message</th><th></th></tr>
   <?php foreach ($tpls as $t): ?><tr><td><b><?= e($t['name']) ?></b></td><td><?= e($t['lang']) ?></td><td class="small"><?= e(ucfirst(strtolower($t['category']))) ?></td>
     <td><?= $badge($t['status']) ?><?= $t['reason'] && $t['reason'] !== 'NONE' ? '<br><small class="err-t">' . e($t['reason']) . '</small>' : '' ?><?= $t['quality'] && $t['quality'] !== 'UNKNOWN' ? '<br><small class="muted">quality ' . e(strtolower($t['quality'])) . '</small>' : '' ?></td>
     <td class="small tpl-txt"><?= $t['header'] !== 'NONE' ? '<b>' . e($t['header'] === 'TEXT' ? $t['header_text'] : '[' . strtolower($t['header']) . ']') . '</b><br>' : '' ?><?= nl2br(e(mb_strimwidth($t['body'], 0, 220, '…'))) ?>
