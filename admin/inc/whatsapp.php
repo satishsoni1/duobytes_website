@@ -47,7 +47,7 @@ function wa_api(string $method, string $path, ?array $body = null): array {
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CUSTOMREQUEST => $method,
         CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $tok, 'Content-Type: application/json']]);
     if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body, JSON_UNESCAPED_UNICODE));
-    $raw = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $err = curl_error($ch); curl_close($ch);
+    $raw = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $err = curl_error($ch);
     if ($raw === false) throw new RuntimeException('Could not reach Meta: ' . $err);
     $j = json_decode((string)$raw, true) ?: [];
     if ($code >= 400 || isset($j['error'])) {
@@ -110,9 +110,30 @@ function wa_mark_read(string $waId): void {
     try { wa_api('POST', setting('wa_phone_id') . '/messages', ['messaging_product' => 'whatsapp', 'status' => 'read', 'message_id' => $last]); } catch (Throwable $e) {}
 }
 /** Approved templates of the WhatsApp Business Account, with the number of {{n}} body variables. */
+/** Finds the WhatsApp Business Account that owns our phone number, using the WABAs the access token can manage. */
+function wa_find_waba(): string {
+    $dbg = wa_api('GET', 'debug_token?input_token=' . rawurlencode(wa_token()));
+    $ids = [];
+    foreach ($dbg['data']['granular_scopes'] ?? [] as $sc)
+        if (in_array($sc['scope'] ?? '', ['whatsapp_business_management', 'whatsapp_business_messaging'], true)) $ids = array_merge($ids, $sc['target_ids'] ?? []);
+    foreach (array_unique($ids) as $id) {
+        try { $ph = wa_api('GET', $id . '/phone_numbers?fields=id&limit=100'); } catch (Throwable $e) { continue; }
+        foreach ($ph['data'] ?? [] as $n) if ((string)$n['id'] === setting('wa_phone_id')) return (string)$id;
+    }
+    throw new RuntimeException('Could not find the WhatsApp Business Account for this phone number. Check that the access token has whatsapp_business_management permission for it, or enter the WhatsApp Business Account ID in Settings by hand (WhatsApp Manager › Overview › account info).');
+}
 function wa_templates(): array {
-    $waba = setting('wa_waba_id'); if (!$waba) throw new RuntimeException('Add the WhatsApp Business Account ID in Settings to load templates.');
-    $r = wa_api('GET', $waba . '/message_templates?fields=name,language,status,category,components&limit=200');
+    $waba = setting('wa_waba_id');
+    $get = fn($w) => wa_api('GET', $w . '/message_templates?fields=name,language,status,category,components&limit=200');
+    try {
+        if (!$waba) throw new RuntimeException('(code 100)');
+        $r = $get($waba);
+    } catch (RuntimeException $e) {
+        if (!str_contains($e->getMessage(), '(code 100)')) throw $e;   // 100 = the saved ID is not a WhatsApp Business Account
+        $found = wa_find_waba();
+        set_setting('wa_waba_id', $found);
+        $r = $get($found);
+    }
     $out = [];
     foreach ($r['data'] ?? [] as $tp) {
         if (($tp['status'] ?? '') !== 'APPROVED') continue;
@@ -134,13 +155,26 @@ function wa_msg_text(array $m): string {
     return match ($t) {
         'text' => (string)($m['text']['body'] ?? ''),
         'button' => (string)($m['button']['text'] ?? ''),
-        'interactive' => (string)($m['interactive']['button_reply']['title'] ?? $m['interactive']['list_reply']['title'] ?? '[interactive reply]'),
+        'interactive' => ($m['interactive']['type'] ?? '') === 'nfm_reply'
+            ? wa_flow_text($m['interactive']['nfm_reply'] ?? [])
+            : (string)($m['interactive']['button_reply']['title'] ?? $m['interactive']['list_reply']['title'] ?? '[interactive reply]'),
         'image', 'video', 'document', 'audio', 'sticker' => '[' . $t . ']' . (($c = $m[$t]['caption'] ?? $m[$t]['filename'] ?? '') ? ' ' . $c : ''),
         'location' => '[location] ' . trim(($m['location']['name'] ?? '') . ' ' . ($m['location']['address'] ?? '') . ' ' . ($m['location']['latitude'] ?? '') . ',' . ($m['location']['longitude'] ?? '')),
         'contacts' => '[contact card] ' . ($m['contacts'][0]['name']['formatted_name'] ?? ''),
         'reaction' => '[reaction] ' . ($m['reaction']['emoji'] ?? ''),
         default => '[' . $t . ' message]',
     };
+}
+/** A completed WhatsApp Flow (form) -> readable lines, e.g. "Hospital: City Care". */
+function wa_flow_text(array $nfm): string {
+    $data = json_decode((string)($nfm['response_json'] ?? ''), true);
+    if (!is_array($data)) return '[form submitted]';
+    unset($data['flow_token']);
+    $caps = ['pmjay' => 'PM-JAY', 'abha' => 'ABHA', 'abdm' => 'ABDM', 'nhcx' => 'NHCX', 'opd' => 'OPD', 'ipd' => 'IPD', 'mjpjay' => 'MJPJAY', 'am' => 'AM', 'pm' => 'PM', 'tpa' => 'TPA'];
+    $nice = fn($v) => preg_replace_callback('/\\b[a-z]+\\b/i', fn($w) => $caps[strtolower($w[0])] ?? $w[0], ucfirst(str_replace('_', ' ', (string)$v)));
+    $lines = ['📋 Form reply' . (!empty($nfm['name']) && $nfm['name'] !== 'flow' ? ' – ' . $nfm['name'] : '')];
+    foreach ($data as $k => $v) $lines[] = $nice($k) . ': ' . (is_array($v) ? implode(', ', array_map($nice, $v)) : $nice($v));
+    return implode("\n", $lines);
 }
 function wa_handle_webhook(array $payload): void {
     wa_schema();

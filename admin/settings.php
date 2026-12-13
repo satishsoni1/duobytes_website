@@ -65,7 +65,7 @@ page_head('Settings', 'settings.php'); ?>
 <section class="card"><h2>WhatsApp Cloud API <?= wa_configured() ? '<span class="badge green">connected</span>' : '' ?></h2>
   <form method="post" class="stack"><?= csrf_field() ?><input type="hidden" name="act" value="wa">
     <div class="row2"><label>Phone number ID<input name="wa_phone_id" value="<?= $v('wa_phone_id', '1526007757253578') ?>" placeholder="from WhatsApp Manager"></label>
-      <label>WhatsApp Business Account ID<input name="wa_waba_id" value="<?= $v('wa_waba_id') ?>" placeholder="needed to load templates"></label></div>
+      <label>WhatsApp Business Account ID<input name="wa_waba_id" value="<?= $v('wa_waba_id') ?>" placeholder="found automatically by Test connection"></label></div>
     <label>Permanent access token <?= setting('wa_token') ? '<span class="badge green">saved</span>' : '' ?><input name="wa_token" type="password" autocomplete="new-password" placeholder="<?= setting('wa_token') ? 'leave blank to keep the saved one' : 'System user token (starts with EAA…)' ?>"></label>
     <div class="row2"><label>App secret <?= setting('wa_app_secret') ? '<span class="badge green">saved</span>' : '' ?><input name="wa_app_secret" type="password" autocomplete="new-password" placeholder="<?= setting('wa_app_secret') ? 'leave blank to keep' : 'App settings › Basic' ?>"></label>
       <label>Graph API version<input name="wa_api_version" value="<?= $v('wa_api_version', 'v23.0') ?>"></label></div>

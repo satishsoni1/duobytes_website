@@ -80,7 +80,10 @@ try {
         }
         case 'wa_test': {
             $r = wa_api('GET', setting('wa_phone_id') . '?fields=display_phone_number,verified_name,quality_rating,code_verification_status');
-            echo json_encode(['ok' => true, 'msg' => 'Connected: ' . ($r['verified_name'] ?? '') . ' · ' . ($r['display_phone_number'] ?? '') . ' · quality ' . ($r['quality_rating'] ?? 'n/a')]); break;
+            $msg = 'Connected: ' . ($r['verified_name'] ?? '') . ' · ' . ($r['display_phone_number'] ?? '') . ' · quality ' . ($r['quality_rating'] ?? 'n/a');
+            try { $w = wa_find_waba(); if ($w !== setting('wa_waba_id')) { set_setting('wa_waba_id', $w); $msg .= " · Business Account ID corrected to $w"; } else $msg .= ' · Business Account ID OK'; }
+            catch (Throwable $e) { $msg .= ' · ' . $e->getMessage(); }
+            echo json_encode(['ok' => true, 'msg' => $msg]); break;
         }
         default: http_response_code(400); echo json_encode(['error' => 'Unknown action']);
     }
