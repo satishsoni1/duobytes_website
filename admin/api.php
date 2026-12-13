@@ -81,11 +81,9 @@ try {
         case 'wa_test': {
             $r = wa_api('GET', setting('wa_phone_id') . '?fields=display_phone_number,verified_name,quality_rating,code_verification_status');
             $msg = 'Connected: ' . ($r['verified_name'] ?? '') . ' · ' . ($r['display_phone_number'] ?? '') . ' · quality ' . ($r['quality_rating'] ?? 'n/a');
-            $saved = setting('wa_waba_id'); $ok = false;
-            if ($saved) { try { foreach (wa_api('GET', $saved . '/phone_numbers?fields=id&limit=100')['data'] ?? [] as $n) $ok = $ok || (string)$n['id'] === setting('wa_phone_id'); } catch (Throwable $e) {} }
-            if ($ok) $msg .= ' · Business Account ID OK';
-            else { try { $w = wa_find_waba(); set_setting('wa_waba_id', $w); $msg .= " · Business Account ID set to $w"; }
-                   catch (Throwable $e) { $msg .= ' · ' . ($saved ? "The saved Business Account ID ($saved) does not own this number. " : '') . $e->getMessage(); } }
+            $saved = setting('wa_waba_id');
+            try { $w = wa_find_waba($saved); if ($w === $saved) $msg .= ' · Business Account ID OK'; else { set_setting('wa_waba_id', $w); $msg .= " · Business Account ID set to $w" . ($saved ? " (the saved $saved was not the WhatsApp account)" : ''); } }
+            catch (Throwable $e) { $msg .= ' · ' . $e->getMessage(); }
             echo json_encode(['ok' => true, 'msg' => $msg]); break;
         }
         default: http_response_code(400); echo json_encode(['error' => 'Unknown action']);

@@ -110,35 +110,44 @@ function wa_mark_read(string $waId): void {
     try { wa_api('POST', setting('wa_phone_id') . '/messages', ['messaging_product' => 'whatsapp', 'status' => 'read', 'message_id' => $last]); } catch (Throwable $e) {}
 }
 /** Approved templates of the WhatsApp Business Account, with the number of {{n}} body variables. */
-/** Finds the WhatsApp Business Account that owns our phone number, using the WABAs the access token can manage. */
-function wa_find_waba(): string {
-    $phone = setting('wa_phone_id');
-    $owns = function (string $waba) use ($phone): bool {
-        try { $ph = wa_api('GET', $waba . '/phone_numbers?fields=id&limit=100'); } catch (Throwable $e) { return false; }
+/** Finds the WhatsApp Business Account (WABA) that owns our phone number.
+    $hint may be a WABA ID or a Business portfolio ID (people often paste the business_id by mistake). */
+function wa_find_waba(string $hint = ''): string {
+    $phone = setting('wa_phone_id'); $note = [];
+    $owns = function (string $waba) use ($phone, &$note): bool {
+        try { $ph = wa_api('GET', $waba . '/phone_numbers?fields=id&limit=100'); }
+        catch (Throwable $e) { $note[] = "$waba: " . preg_replace('/^WhatsApp: /', '', $e->getMessage()); return false; }
         foreach ($ph['data'] ?? [] as $n) if ((string)$n['id'] === $phone) return true;
-        return false;
+        $note[] = "$waba: number not in this account"; return false;
     };
-    $wabas = []; $bizs = []; $note = [];
-    // 1) the WhatsApp accounts / businesses the token was granted
+    $tried = [];
+    $try = function (array $ids) use ($owns, &$tried): ?string {
+        foreach ($ids as $id) { $id = (string)$id; if ($id === '' || isset($tried[$id])) continue; $tried[$id] = 1; if ($owns($id)) return $id; }
+        return null;
+    };
+    $list = function (string $path) use (&$note): array {
+        try { return array_column(wa_api('GET', $path)['data'] ?? [], 'id'); }
+        catch (Throwable $e) { $note[] = explode('?', $path)[0] . ': ' . preg_replace('/^WhatsApp: /', '', $e->getMessage()); return []; }
+    };
+    $wabas = []; $bizs = [];
     try {
-        $dbg = wa_api('GET', 'debug_token?input_token=' . rawurlencode(wa_token()));
-        $d = $dbg['data'] ?? [];
-        $note[] = 'token type ' . ($d['type'] ?? '?');
-        foreach ($d['granular_scopes'] ?? [] as $sc) {
-            $sco = (string)($sc['scope'] ?? ''); $ids = $sc['target_ids'] ?? [];
-            $note[] = $sco . ($ids ? ' [' . implode(',', $ids) . ']' : ' [all]');
-            if (str_starts_with($sco, 'whatsapp_business')) $wabas = array_merge($wabas, $ids);
-            if ($sco === 'business_management') $bizs = array_merge($bizs, $ids);
+        foreach (wa_api('GET', 'debug_token?input_token=' . rawurlencode(wa_token()))['data']['granular_scopes'] ?? [] as $sc) {
+            $ids = $sc['target_ids'] ?? [];
+            if (str_starts_with((string)$sc['scope'], 'whatsapp_business')) $wabas = array_merge($wabas, $ids);
+            if ($sc['scope'] === 'business_management') $bizs = array_merge($bizs, $ids);
         }
-    } catch (Throwable $e) { $note[] = 'debug_token failed: ' . $e->getMessage(); }
-    foreach (array_unique($wabas) as $id) if ($owns((string)$id)) return (string)$id;
-    // 2) WhatsApp accounts owned by / shared with the token's businesses
-    try { foreach (wa_api('GET', 'me/businesses?fields=id&limit=50')['data'] ?? [] as $b) $bizs[] = $b['id']; } catch (Throwable $e) {}
-    foreach (array_unique($bizs) as $biz) foreach (['owned_whatsapp_business_accounts', 'client_whatsapp_business_accounts'] as $edge) {
-        try { $list = wa_api('GET', "$biz/$edge?fields=id&limit=100")['data'] ?? []; } catch (Throwable $e) { continue; }
-        foreach ($list as $w) if ($owns((string)$w['id'])) return (string)$w['id'];
-    }
-    throw new RuntimeException('Could not find the WhatsApp Business Account automatically (' . implode('; ', $note) . '). Enter it by hand in Settings: it is the number after "waba_id=" in the WhatsApp Manager address bar.');
+    } catch (Throwable $e) {}
+    // 1) the hint itself, and WABAs granted to the token
+    if ($hint !== '') $wabas[] = $hint;
+    if ($w = $try($wabas)) return $w;
+    // 2) WABAs assigned to the system user
+    if ($w = $try($list('me/assigned_whatsapp_business_accounts?fields=id&limit=100'))) return $w;
+    // 3) WABAs owned by / shared with a business (the hint may be the Business portfolio ID)
+    if ($hint !== '') array_unshift($bizs, $hint);
+    $bizs = array_merge($bizs, $list('me/businesses?fields=id&limit=50'));
+    foreach (array_unique(array_map('strval', $bizs)) as $biz) foreach (['owned_whatsapp_business_accounts', 'client_whatsapp_business_accounts'] as $edge)
+        if ($w = $try($list("$biz/$edge?fields=id&limit=100"))) return $w;
+    throw new RuntimeException('Could not find the WhatsApp Business Account automatically. Details: ' . implode(' | ', array_slice(array_unique($note), 0, 6)));
 }
 function wa_templates(): array {
     $waba = setting('wa_waba_id');
@@ -148,7 +157,7 @@ function wa_templates(): array {
         $r = $get($waba);
     } catch (RuntimeException $e) {
         if (!str_contains($e->getMessage(), '(code 100)')) throw $e;   // 100 = the saved ID is not a WhatsApp Business Account
-        $found = wa_find_waba();
+        $found = wa_find_waba((string)$waba);
         set_setting('wa_waba_id', $found);
         $r = $get($found);
     }
