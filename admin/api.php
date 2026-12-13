@@ -2,7 +2,7 @@
 /* JSON endpoints for the admin UI (login + CSRF required) */
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/mailer.php';
-require __DIR__ . '/inc/whatsapp.php';
+require __DIR__ . '/inc/wa_marketing.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 if (empty($_SESSION['uid'])) { http_response_code(401); exit(json_encode(['error' => 'Logged out – please log in again.'])); }
@@ -72,6 +72,10 @@ try {
             echo json_encode(wa_send_text($w, (string)$in['text'])); break;
         }
         case 'wa_templates': echo json_encode(['templates' => wa_templates()]); break;
+        case 'wa_tick': {   // campaign page sends while it is open (cron does the same in the background)
+            @set_time_limit(60); wa_schema();
+            echo json_encode(wa_campaign_tick((int)$in['id'], 15.0)); break;
+        }
         case 'wa_send_template': {
             if (!wa_configured()) throw new RuntimeException('Set up WhatsApp in Settings first.');
             $w = wa_norm((string)$in['wa_id']);

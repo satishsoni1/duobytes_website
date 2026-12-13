@@ -1,0 +1,109 @@
+{
+  "version": "7.1",
+  "screens": [
+    {
+      "id": "DETAILS",
+      "title": "Book a free HMS demo",
+      "data": {},
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          { "type": "TextSubheading", "text": "ABDM & PM-JAY ready hospital software" },
+          { "type": "TextBody", "text": "Tell us about your hospital. It takes 30 seconds." },
+          { "type": "TextInput", "name": "name", "label": "Your name", "input-type": "text", "required": true },
+          { "type": "TextInput", "name": "hospital", "label": "Hospital / clinic name", "input-type": "text", "required": true },
+          { "type": "TextInput", "name": "city", "label": "City", "input-type": "text", "required": false },
+          {
+            "type": "Dropdown", "name": "facility", "label": "Facility type", "required": true,
+            "data-source": [
+              { "id": "clinic_or_polyclinic", "title": "Clinic / Polyclinic" },
+              { "id": "nursing_home", "title": "Nursing Home" },
+              { "id": "multi_specialty_hospital", "title": "Multi-specialty Hospital" },
+              { "id": "maternity_hospital", "title": "Maternity Hospital" },
+              { "id": "diagnostic_centre", "title": "Diagnostic Centre" },
+              { "id": "hospital_group", "title": "Hospital Group" }
+            ]
+          },
+          {
+            "type": "Dropdown", "name": "beds", "label": "Number of beds", "required": true,
+            "data-source": [
+              { "id": "opd_only", "title": "OPD only" },
+              { "id": "up_to_25", "title": "Up to 25" },
+              { "id": "26_to_100", "title": "26 – 100" },
+              { "id": "101_to_300", "title": "101 – 300" },
+              { "id": "300_plus", "title": "300+" }
+            ]
+          },
+          {
+            "type": "Footer", "label": "Continue",
+            "on-click-action": {
+              "name": "navigate",
+              "next": { "type": "screen", "name": "SCHEME" },
+              "payload": {
+                "name": "${form.name}", "hospital": "${form.hospital}", "city": "${form.city}",
+                "facility": "${form.facility}", "beds": "${form.beds}"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "SCHEME",
+      "title": "ABDM & PM-JAY",
+      "terminal": true,
+      "success": true,
+      "data": {
+        "name": { "type": "string", "__example__": "Dr. Mehta" },
+        "hospital": { "type": "string", "__example__": "City Care Hospital" },
+        "city": { "type": "string", "__example__": "Pune" },
+        "facility": { "type": "string", "__example__": "nursing_home" },
+        "beds": { "type": "string", "__example__": "26_to_100" }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "RadioButtonsGroup", "name": "scheme", "label": "PM-JAY / scheme empanelment", "required": true,
+            "data-source": [
+              { "id": "pmjay_empanelled", "title": "PM-JAY empanelled" },
+              { "id": "state_scheme_only", "title": "State scheme only (e.g. MJPJAY)" },
+              { "id": "applying_for_empanelment", "title": "Applying for empanelment" },
+              { "id": "not_empanelled", "title": "Not empanelled" }
+            ]
+          },
+          {
+            "type": "CheckboxGroup", "name": "interests", "label": "What do you want to see?", "required": false,
+            "data-source": [
+              { "id": "abha_registration", "title": "ABHA registration (ABDM M1)" },
+              { "id": "abdm_record_sharing", "title": "Health record sharing (M2 / M3)" },
+              { "id": "pmjay_claims", "title": "PM-JAY pre-auth & claims" },
+              { "id": "nhcx", "title": "Claims through NHCX" },
+              { "id": "opd_ipd_billing", "title": "OPD, IPD & billing" },
+              { "id": "pharmacy_lab", "title": "Pharmacy & lab" }
+            ]
+          },
+          {
+            "type": "Dropdown", "name": "slot", "label": "Preferred demo time", "required": true,
+            "data-source": [
+              { "id": "morning_10am_to_1pm", "title": "Morning (10 AM – 1 PM)" },
+              { "id": "afternoon_2pm_to_5pm", "title": "Afternoon (2 PM – 5 PM)" },
+              { "id": "evening_5pm_to_8pm", "title": "Evening (5 PM – 8 PM)" }
+            ]
+          },
+          {
+            "type": "Footer", "label": "Book my demo",
+            "on-click-action": {
+              "name": "complete",
+              "payload": {
+                "name": "${data.name}", "hospital": "${data.hospital}", "city": "${data.city}",
+                "facility": "${data.facility}", "beds": "${data.beds}",
+                "scheme": "${form.scheme}", "interests": "${form.interests}", "slot": "${form.slot}"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

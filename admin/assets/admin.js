@@ -196,3 +196,133 @@ if ($('#wa')) {
   loadChats().then(() => { const o = $('#wa').dataset.open; if (o) open(o); });
   setInterval(() => { if (!document.hidden) { loadChats(); loadThread(); } }, 5000);
 }
+
+/* ---------- WhatsApp helpers ---------- */
+const waEsc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const waFmt = s => waEsc(s).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/_([^_\n]+)_/g, '<i>$1</i>').replace(/~([^~\n]+)~/g, '<s>$1</s>').replace(/\n/g, '<br>');
+const waVars = s => Math.max(0, ...[...String(s).matchAll(/\{\{(\d+)\}\}/g)].map(m => +m[1]));
+const waSub = (s, vals) => String(s).replace(/\{\{(\d+)\}\}/g, (m, n) => vals[n - 1] || m);
+const SAMPLE_ROW = { name: 'Dr. Mehta', institution: 'City Care Hospital', city: 'Pune', phone: '+91 98123 45678' };
+function waBubble(o) {
+  let h = '';
+  if (o.header) h += `<div class="wa-h">${o.headerMedia ? `<div class="wa-media">${waEsc(o.header)}</div>` : '<b>' + waEsc(o.header) + '</b>'}</div>`;
+  h += `<div>${waFmt(o.body || '')}</div>`;
+  if (o.footer) h += `<small class="wa-f">${waEsc(o.footer)}</small>`;
+  if (o.buttons?.length) h += '<div class="wa-btns">' + o.buttons.map(b => `<span>${waEsc(b)}</span>`).join('') + '</div>';
+  return h;
+}
+
+/* ---------- WhatsApp: template builder ---------- */
+if ($('#tplForm')) {
+  const ht = $('#tHt'), rows = [...document.querySelectorAll('.btn-row')];
+  const exVals = Object.assign({}, window.WA_OLD_EX || {});
+  const icon = { FLOW: '📋 ', URL: '↗ ', PHONE_NUMBER: '📞 ', QUICK_REPLY: '↩ ' };
+  const sync = () => {
+    const t = ht.value;
+    document.querySelector('.h-text').hidden = t !== 'TEXT';
+    document.querySelector('.h-file').hidden = !['IMAGE', 'VIDEO', 'DOCUMENT'].includes(t);
+    $('#tHfile').accept = { IMAGE: 'image/jpeg,image/png', VIDEO: 'video/mp4', DOCUMENT: 'application/pdf' }[t] || '';
+    // example inputs for {{n}}
+    document.querySelectorAll('#tEx input').forEach(i => exVals[i.dataset.n] = i.value);
+    const n = waVars($('#tBody').value);
+    $('#tEx').innerHTML = Array.from({ length: n }, (_, i) => `<label>Example for {{${i + 1}}}<input name="ex[${i + 1}]" data-n="${i + 1}" value="${waEsc(exVals[i + 1] || '')}" required></label>`).join('');
+    rows.forEach(r => {
+      const ty = r.querySelector('.bType').value;
+      r.querySelector('.bVal').hidden = !['URL', 'PHONE_NUMBER'].includes(ty);
+      r.querySelector('.bVal').placeholder = ty === 'PHONE_NUMBER' ? '+91 99228 02400' : 'https://www.duobytes.in/hms/';
+      r.querySelector('.bFlow').hidden = ty !== 'FLOW';
+      r.querySelector('.bText').hidden = !ty;
+    });
+    preview();
+  };
+  const preview = () => {
+    const ex = [...document.querySelectorAll('#tEx input')].map(i => i.value);
+    $('#tPrev').innerHTML = waBubble({
+      header: ht.value === 'TEXT' ? $('#tHtext').value : (ht.value !== 'NONE' ? `[${ht.value.toLowerCase()}]` : ''), headerMedia: !['TEXT', 'NONE'].includes(ht.value),
+      body: waSub($('#tBody').value, ex) || 'Your message…', footer: $('#tFoot').value,
+      buttons: rows.map(r => r.querySelector('.bType').value ? icon[r.querySelector('.bType').value] + (r.querySelector('.bText').value || 'Button') : '').filter(Boolean)
+    });
+  };
+  $('#tplForm').addEventListener('input', e => { if (e.target.id === 'tBody') { const before = $('#tEx').children.length; if (waVars($('#tBody').value) !== before) return sync(); } preview(); });
+  $('#tplForm').addEventListener('change', sync);
+  $('#tplSample').addEventListener('click', () => {
+    $('#tName').value = 'hms_abdm_pmjay_demo'; $('#tCat').value = 'MARKETING'; $('#tLang').value = 'en';
+    ht.value = 'TEXT'; $('#tHtext').value = 'ABDM & PM-JAY ready HMS';
+    $('#tBody').value = 'Hello {{1}},\n\nIs *{{2}}* ready for ABDM and PM-JAY?\n\nDuoBytes HMS gives your hospital:\n✅ ABHA registration with Scan & Share\n✅ Health records shared with patient consent (ABDM M1–M3)\n✅ PM-JAY pre-auth to claim payment, including NHCX\n✅ OPD, IPD, billing, pharmacy and lab on one system\n\nBook a free 30-minute demo – we will show it on your own departments and packages.';
+    $('#tFoot').value = 'DuoBytes Technologies · Reply STOP to unsubscribe';
+    exVals[1] = 'Dr. Mehta'; exVals[2] = 'City Care Hospital';
+    const flow = (window.WA_FLOWS || [])[0];
+    const set = (i, ty, text, val) => { const r = rows[i]; r.querySelector('.bType').value = ty; r.querySelector('.bText').value = text; r.querySelector('.bVal').value = val || ''; if (ty === 'FLOW') r.querySelector('.bFlow').value = flow.id; };
+    if (flow) { set(0, 'FLOW', 'Book free demo'); set(1, 'URL', 'Visit website', 'https://www.duobytes.in/hms/'); }
+    else { set(0, 'URL', 'Book free demo', 'https://www.duobytes.in/hms/#demo'); set(1, 'PHONE_NUMBER', 'Call us', '+91 99228 02400'); }
+    set(2, '', '', '');
+    sync();
+  });
+  sync();
+}
+
+/* ---------- WhatsApp: new campaign ---------- */
+if ($('#campForm')) {
+  const tpls = window.WA_TPLS || {}, old = window.WA_MAP_OLD || {};
+  const FIELDS = [['name', 'Contact name'], ['institution', 'Hospital / organisation'], ['city', 'City'], ['phone', 'Mobile number'], ['text', 'Fixed text']];
+  const guess = i => [{ src: 'name', text: 'Sir/Madam' }, { src: 'institution', text: 'your hospital' }][i] || { src: 'text', text: '' };
+  const row = (key, i, label, def) => {
+    const o = (key === 'url' ? old.url : old[key]?.[i]) || def;
+    const nm = key === 'url' ? 'map[url]' : `map[${key}][${i}]`;
+    return `<div class="map-row"><span>${label}</span><select name="${nm}[src]">${FIELDS.map(([v, l]) => `<option value="${v}" ${o.src === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <input name="${nm}[text]" value="${waEsc(o.text || '')}" placeholder="${o.src === 'text' ? 'Text' : 'If empty, use…'}"></div>`;
+  };
+  const build = () => {
+    const t = tpls[$('#cTpl').value];
+    $('#cMedia').hidden = !t?.media_header; if (t?.media_header) $('#cMediaType').textContent = t.header.toLowerCase();
+    let h = '';
+    if (t) {
+      for (let i = 0; i < t.header_vars; i++) h += row('header', i, `Header {{${i + 1}}}`, { src: 'text', text: '' });
+      for (let i = 0; i < t.vars; i++) h += row('body', i, `{{${i + 1}}}`, guess(i));
+      if (t.buttons.some(b => b.type === 'URL' && b.url_var)) h += row('url', 0, 'Link end', { src: 'text', text: '' });
+      if (h) h = '<p class="small"><b>Fill the variables</b> <span class="muted">– from each contact, with a fallback if their field is empty</span></p>' + h;
+    }
+    $('#cMap').innerHTML = h; preview();
+  };
+  const val = (key, i) => {
+    const s = document.querySelector(`[name="map[${key}][${i}][src]"]`)?.value, x = document.querySelector(`[name="map[${key}][${i}][text]"]`)?.value || '';
+    return s === 'text' ? x : (SAMPLE_ROW[s] || x);
+  };
+  const preview = () => {
+    const t = tpls[$('#cTpl').value];
+    if (!t) { $('#cPrev').innerHTML = '<span class="muted">Choose a template</span>'; return; }
+    const hv = Array.from({ length: t.header_vars }, (_, i) => val('header', i)), bv = Array.from({ length: t.vars }, (_, i) => val('body', i));
+    $('#cPrev').innerHTML = waBubble({ header: t.header === 'TEXT' ? waSub(t.header_text, hv) : (t.media_header ? `[${t.header.toLowerCase()}]` : ''), headerMedia: t.media_header,
+      body: waSub(t.body, bv), footer: t.footer, buttons: t.buttons.map(b => b.text) });
+  };
+  $('#cTpl').addEventListener('change', build);
+  $('#campForm').addEventListener('input', preview); $('#campForm').addEventListener('change', e => { if (e.target.id !== 'cTpl') preview(); });
+  $('#cTest').addEventListener('click', () => { if (!$('#cTestTo').value.trim()) return alert('Enter your mobile number for the test.'); $('#campAct').value = 'test'; $('#campForm').requestSubmit(); });
+  $('#cGo').addEventListener('click', e => {
+    $('#campAct').value = 'create';
+    const later = document.querySelector('[name=when][value=later]').checked;
+    if (!confirm(later ? 'Schedule this campaign?' : 'Start sending this campaign now to everyone in the list?')) e.preventDefault();
+  });
+  build();
+}
+
+/* ---------- WhatsApp: campaign runner ---------- */
+if ($('#waRun')) {
+  const box = $('#waRun'), id = +box.dataset.id;
+  const put = r => {
+    document.querySelectorAll('#waRun [data-k]').forEach(el => { if (r[el.dataset.k] !== undefined) el.textContent = Number(r[el.dataset.k]).toLocaleString('en-IN'); });
+    if (r.total) $('#cBar').style.width = Math.round(100 * (r.total - r.queued) / r.total) + '%';
+    $('#cNote').textContent = r.note || r.error || '';
+    for (const [k, num, msg] of r.log || []) $('#cLog').insertAdjacentHTML('afterbegin', `<div class="${k === 'ok' ? 'ok-t' : k === 'err' ? 'err-t' : ''}">${k === 'ok' ? '✓' : k === 'err' ? '✕' : '–'} +${waEsc(num)} ${waEsc(msg)}</div>`);
+  };
+  (async () => {
+    if (box.dataset.status !== 'running') return;
+    while (true) {
+      if (document.hidden) { await sleep(3000); continue; }
+      const r = await api({ act: 'wa_tick', id }); put(r);
+      if (r.error) { await sleep(15000); continue; }
+      if (r.status !== 'running') { await sleep(1200); location.reload(); return; }
+      await sleep(r.note ? 60000 : (r.log?.length ? 300 : 5000));
+    }
+  })();
+}

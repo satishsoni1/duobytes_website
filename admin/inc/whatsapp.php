@@ -8,14 +8,31 @@ const WA_FREE_WINDOW = 24 * 3600;     // Meta allows free-form replies only with
 /* ---- schema (added on first use, keeps the original migration untouched) ---- */
 function wa_schema(): void {
     static $done = false; if ($done) return; $done = true;
-    if ((int)setting('wa_schema', '0') >= 1) return;
+    $ver = (int)setting('wa_schema', '0');
+    if ($ver >= 2) return;
     $o = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
-    db()->exec('CREATE TABLE IF NOT EXISTS ' . t('wa_contacts') . "(wa_id VARCHAR(20) PRIMARY KEY, name VARCHAR(150),
+    if ($ver < 1) db()->exec('CREATE TABLE IF NOT EXISTS ' . t('wa_contacts') . "(wa_id VARCHAR(20) PRIMARY KEY, name VARCHAR(150),
         last_in DATETIME NULL, last_at DATETIME NULL, last_text VARCHAR(255), unread INT DEFAULT 0, INDEX ix_last(last_at)) $o;
       CREATE TABLE IF NOT EXISTS " . t('wa_messages') . "(id INT AUTO_INCREMENT PRIMARY KEY, wa_id VARCHAR(20) NOT NULL, dir CHAR(3) NOT NULL,
         type VARCHAR(20) DEFAULT 'text', body TEXT, wamid VARCHAR(128) NULL, status VARCHAR(20), error VARCHAR(500),
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_wamid(wamid), INDEX ix_chat(wa_id,id)) $o;");
-    set_setting('wa_schema', '1');
+    // v2: marketing – contact lists, opt-outs, campaigns
+    db()->exec('CREATE TABLE IF NOT EXISTS ' . t('wa_lists') . "(id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(150) NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP) $o;
+      CREATE TABLE IF NOT EXISTS " . t('wa_members') . "(id INT AUTO_INCREMENT PRIMARY KEY, list_id INT NOT NULL, wa_id VARCHAR(20) NOT NULL,
+        name VARCHAR(150), institution VARCHAR(200), city VARCHAR(100), UNIQUE KEY uq_list_wa(list_id,wa_id),
+        FOREIGN KEY(list_id) REFERENCES " . t('wa_lists') . "(id) ON DELETE CASCADE) $o;
+      CREATE TABLE IF NOT EXISTS " . t('wa_optouts') . "(wa_id VARCHAR(20) PRIMARY KEY, reason VARCHAR(255), at DATETIME DEFAULT CURRENT_TIMESTAMP) $o;
+      CREATE TABLE IF NOT EXISTS " . t('wa_campaigns') . "(id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(150) NOT NULL, list_id INT NULL,
+        tpl_name VARCHAR(512) NOT NULL, tpl_lang VARCHAR(15) NOT NULL, tpl_json MEDIUMTEXT, mapping TEXT, header_media VARCHAR(600),
+        status VARCHAR(20) DEFAULT 'draft', scheduled_at DATETIME NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        started_at DATETIME NULL, finished_at DATETIME NULL, INDEX ix_status(status,scheduled_at)) $o;
+      CREATE TABLE IF NOT EXISTS " . t('wa_sends') . "(id INT AUTO_INCREMENT PRIMARY KEY, campaign_id INT NOT NULL, wa_id VARCHAR(20) NOT NULL,
+        name VARCHAR(150), institution VARCHAR(200), city VARCHAR(100), status VARCHAR(20) DEFAULT 'queued', claim CHAR(16) NULL,
+        wamid VARCHAR(128) NULL, error VARCHAR(500), sent_at DATETIME NULL,
+        UNIQUE KEY uq_camp_wa(campaign_id,wa_id), INDEX ix_q(campaign_id,status), INDEX ix_wamid(wamid), INDEX ix_sent(sent_at),
+        FOREIGN KEY(campaign_id) REFERENCES " . t('wa_campaigns') . "(id) ON DELETE CASCADE) $o;");
+    set_setting('wa_schema', '2');
 }
 
 /* ---- config ---- */
@@ -27,7 +44,7 @@ function wa_verify_token(): string {
     if (!$v) { $v = bin2hex(random_bytes(12)); set_setting('wa_verify_token', $v); }
     return $v;
 }
-function wa_graph(): string { return 'https://graph.facebook.com/' . (setting('wa_api_version', 'v23.0') ?: 'v23.0'); }
+function wa_graph(): string { return (getenv('WA_GRAPH_BASE') ?: 'https://graph.facebook.com') . '/' . (setting('wa_api_version', 'v23.0') ?: 'v23.0'); }   // WA_GRAPH_BASE: local testing only
 
 /** Indian 10-digit numbers get 91 in front; everything else: digits only (country code required). */
 function wa_norm(string $phone): string {
@@ -41,12 +58,14 @@ function wa_pretty(string $waId): string {
 }
 
 /* ---- Graph API call ---- */
-function wa_api(string $method, string $path, ?array $body = null): array {
+/** $multipart: form fields (CURLFile allowed) sent as multipart/form-data instead of JSON. */
+function wa_api(string $method, string $path, ?array $body = null, ?array $multipart = null): array {
     $tok = wa_token(); if (!$tok) throw new RuntimeException('Add the WhatsApp access token in Settings first.');
     $ch = curl_init(wa_graph() . '/' . ltrim($path, '/'));
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CUSTOMREQUEST => $method,
-        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $tok, 'Content-Type: application/json']]);
-    if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body, JSON_UNESCAPED_UNICODE));
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_CUSTOMREQUEST => $method,
+        CURLOPT_HTTPHEADER => array_merge(['Authorization: Bearer ' . $tok], $multipart === null ? ['Content-Type: application/json'] : [])]);
+    if ($multipart !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $multipart);
+    elseif ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body, JSON_UNESCAPED_UNICODE));
     $raw = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $err = curl_error($ch);
     if ($raw === false) throw new RuntimeException('Could not reach Meta: ' . $err);
     $j = json_decode((string)$raw, true) ?: [];
@@ -149,9 +168,35 @@ function wa_find_waba(string $hint = ''): string {
         if ($w = $try($list("$biz/$edge?fields=id&limit=100"))) return $w;
     throw new RuntimeException('Could not find the WhatsApp Business Account automatically. Details: ' . implode(' | ', array_slice(array_unique($note), 0, 6)));
 }
-function wa_templates(): array {
+function wa_waba(): string {
+    $w = setting('wa_waba_id');
+    if (!$w) { $w = wa_find_waba(); set_setting('wa_waba_id', $w); }
+    return $w;
+}
+/** Parses a Meta template into what the admin needs: body, variables, header, buttons. */
+function wa_tpl_info(array $tp): array {
+    $i = ['name' => $tp['name'], 'lang' => $tp['language'], 'category' => $tp['category'] ?? '', 'status' => $tp['status'] ?? '',
+          'id' => $tp['id'] ?? '', 'reason' => $tp['rejected_reason'] ?? '', 'quality' => $tp['quality_score']['score'] ?? '',
+          'body' => '', 'vars' => 0, 'header' => 'NONE', 'header_text' => '', 'header_vars' => 0, 'footer' => '', 'buttons' => [], 'media_header' => false];
+    $nvars = function (string $t): int { preg_match_all('/\{\{(\d+)\}\}/', $t, $m); return $m[1] ? max(array_map('intval', $m[1])) : 0; };
+    foreach ($tp['components'] ?? [] as $c) {
+        if ($c['type'] === 'BODY') { $i['body'] = (string)$c['text']; $i['vars'] = $nvars($i['body']); }
+        if ($c['type'] === 'FOOTER') $i['footer'] = (string)($c['text'] ?? '');
+        if ($c['type'] === 'HEADER') {
+            $i['header'] = $c['format'] ?? 'TEXT';
+            if ($i['header'] === 'TEXT') { $i['header_text'] = (string)($c['text'] ?? ''); $i['header_vars'] = $nvars($i['header_text']); }
+            else $i['media_header'] = true;
+        }
+        if ($c['type'] === 'BUTTONS') foreach ($c['buttons'] ?? [] as $k => $bt)
+            $i['buttons'][] = ['index' => $k, 'type' => $bt['type'], 'text' => $bt['text'] ?? '', 'url' => $bt['url'] ?? '',
+                               'url_var' => isset($bt['url']) && str_contains($bt['url'], '{{1}}'), 'phone' => $bt['phone_number'] ?? '', 'flow_id' => $bt['flow_id'] ?? ''];
+    }
+    return $i;
+}
+/** Templates of the WhatsApp Business Account (approved only unless $all). */
+function wa_templates(bool $all = false): array {
     $waba = setting('wa_waba_id');
-    $get = fn($w) => wa_api('GET', $w . '/message_templates?fields=name,language,status,category,components&limit=200');
+    $get = fn($w) => wa_api('GET', $w . '/message_templates?fields=id,name,language,status,category,components,rejected_reason,quality_score&limit=250');
     try {
         if (!$waba) throw new RuntimeException('(code 100)');
         $r = $get($waba);
@@ -162,19 +207,13 @@ function wa_templates(): array {
         $r = $get($found);
     }
     $out = [];
-    foreach ($r['data'] ?? [] as $tp) {
-        if (($tp['status'] ?? '') !== 'APPROVED') continue;
-        $body = ''; $mediaHeader = false;
-        foreach ($tp['components'] ?? [] as $c) {
-            if ($c['type'] === 'BODY') $body = (string)$c['text'];
-            if ($c['type'] === 'HEADER' && ($c['format'] ?? 'TEXT') !== 'TEXT') $mediaHeader = true;
-        }
-        preg_match_all('/\{\{(\d+)\}\}/', $body, $m);
-        $out[] = ['name' => $tp['name'], 'lang' => $tp['language'], 'category' => $tp['category'] ?? '', 'body' => $body,
-                  'vars' => $m[1] ? max(array_map('intval', $m[1])) : 0, 'media_header' => $mediaHeader];
-    }
+    foreach ($r['data'] ?? [] as $tp) if ($all || ($tp['status'] ?? '') === 'APPROVED') $out[] = wa_tpl_info($tp);
     return $out;
 }
+
+/* ---- opt-outs ---- */
+function wa_opted_out(string $waId): bool { return (bool)q('SELECT 1 FROM ' . t('wa_optouts') . ' WHERE wa_id=?', [$waId])->fetchColumn(); }
+function wa_opt_out(string $waId, string $reason): void { q('INSERT IGNORE INTO ' . t('wa_optouts') . '(wa_id,reason) VALUES(?,?)', [$waId, mb_substr($reason, 0, 250)]); }
 
 /* ---- incoming webhook ---- */
 function wa_msg_text(array $m): string {
@@ -213,14 +252,19 @@ function wa_handle_webhook(array $payload): void {
         foreach ($v['contacts'] ?? [] as $c) $names[$c['wa_id']] = $c['profile']['name'] ?? null;
         foreach ($v['messages'] ?? [] as $m) {
             $from = (string)$m['from'];
-            wa_store($from, 'in', (string)($m['type'] ?? 'text'), wa_msg_text($m), (string)$m['id'], 'received', null, $names[$from] ?? null);
+            $txt = wa_msg_text($m);
+            wa_store($from, 'in', (string)($m['type'] ?? 'text'), $txt, (string)$m['id'], 'received', null, $names[$from] ?? null);
+            $kw = strtolower(trim($txt));
+            if (in_array($kw, ['stop', 'unsubscribe', 'stop promotions', 'stop messages', 'opt out', 'band karo', 'बंद करो', 'बंद'], true)) wa_opt_out($from, 'Replied "' . trim($txt) . '"');
+            elseif (in_array($kw, ['start', 'subscribe', 'resume promotions'], true)) q('DELETE FROM ' . t('wa_optouts') . ' WHERE wa_id=?', [$from]);
         }
         foreach ($v['statuses'] ?? [] as $s) {
             $new = (string)$s['status'];
             $cur = q('SELECT status FROM ' . t('wa_messages') . ' WHERE wamid=?', [$s['id']])->fetchColumn();
             if ($cur === false || ($rank[$new] ?? 0) <= ($rank[$cur] ?? 0)) continue;
-            $err = isset($s['errors'][0]) ? trim(($s['errors'][0]['title'] ?? '') . ' – ' . ($s['errors'][0]['error_data']['details'] ?? $s['errors'][0]['message'] ?? '')) : null;
+            $err = isset($s['errors'][0]) ? implode(' – ', array_unique(array_filter([trim((string)($s['errors'][0]['title'] ?? '')), trim((string)($s['errors'][0]['error_data']['details'] ?? $s['errors'][0]['message'] ?? ''))]))) ?: null : null;
             q('UPDATE ' . t('wa_messages') . ' SET status=?, error=COALESCE(?,error) WHERE wamid=?', [$new, $err ? mb_substr($err, 0, 500) : null, $s['id']]);
+            if ((int)($s['errors'][0]['code'] ?? 0) === 131050) wa_opt_out((string)($s['recipient_id'] ?? ''), 'Stopped marketing messages in WhatsApp');
         }
     }
 }

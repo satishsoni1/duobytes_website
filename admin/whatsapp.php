@@ -1,10 +1,11 @@
 <?php
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/layout.php';
-require __DIR__ . '/inc/whatsapp.php';
+require __DIR__ . '/inc/wa_marketing.php';
 require_login();
 wa_schema();
 page_head('WhatsApp', 'whatsapp.php');
+echo wa_tabs('whatsapp.php');
 if (!wa_configured()): ?>
 <div class="alert warn">WhatsApp is not connected yet. <a href="settings.php">Add the Phone number ID and access token in Settings</a>.</div>
 <?php endif; ?>
