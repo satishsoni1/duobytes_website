@@ -4,7 +4,7 @@
 const CONFIG = {
   rates: { starter: 499, growth: 899, ent: 1499 },
   annualDiscount: 0.15,
-  whatsapp: '919000000000'                   // demo form submits to this WhatsApp number
+  whatsapp: '919922802400'                   // demo form submits to this WhatsApp number
 };
 
 // ---- Lifecycle flow ----

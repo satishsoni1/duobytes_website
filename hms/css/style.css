@@ -413,3 +413,8 @@ input[type=range]{width:100%;accent-color:var(--orange);margin-bottom:22px;heigh
 .bars i.hl,.bars i.hl:hover{padding:0;border:0;transform:none;background:var(--grad-o)}
 
 @media (max-width:620px){.topbar .tb-left{display:none}.tb-right{width:100%;justify-content:space-between}}
+
+/* ABDM / PM-JAY */
+.nhcx{display:flex;gap:16px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-left:4px solid var(--orange);border-radius:var(--r);padding:20px 24px;margin:36px 0 24px;box-shadow:var(--shadow)}
+.nhcx svg{flex:none;width:40px;height:40px;padding:9px;border-radius:10px;background:var(--grad-o);color:#fff}
+.nhcx b{color:var(--navy)}

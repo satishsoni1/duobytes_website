@@ -6,7 +6,7 @@ const CONFIG = {
   rates: { clinic: 1999, hospital: 299, multi: 449 },   // clinic = flat per month; others per bed per month
   min:   { hospital: 4999, multi: 9999 },               // minimum monthly bill
   annualDiscount: 0.15,
-  whatsapp: '919000000000'
+  whatsapp: '919922802400'
 };
 
 const FLOW = [
@@ -14,8 +14,8 @@ const FLOW = [
     desc:'Patients book from your website, WhatsApp or the patient app. Reception sees the day\'s schedule, and a token display keeps the waiting room calm.',
     pts:['Doctor-wise slots','WhatsApp booking & reminders','Token display / kiosk','Walk-in & tele-consult'] },
   { icon:'id-card', name:'Register', title:'One UHID for life',
-    desc:'Register in under a minute with ABHA, Aadhaar-based auto-fill or a returning patient search. Every visit links to the same record.',
-    pts:['ABHA creation & linking','Duplicate detection','Referral doctor capture','Patient ID card / barcode'] },
+    desc:'Register in under a minute with ABHA or the Scan & Share QR. Every visit links to the same UHID — and to the patient\'s ABHA.',
+    pts:['ABHA creation & verification','Scan & Share QR','Ayushman card capture','Duplicate detection'] },
   { icon:'stethoscope', name:'Consult', title:'Fast, structured consultations',
     desc:'Doctors see history, vitals and past reports at a glance, then write e-prescriptions and order tests with favourites and templates.',
     pts:['EMR with history & vitals','E-prescription templates','Order lab / radiology','Specialty-specific forms'] },
@@ -27,7 +27,7 @@ const FLOW = [
     pts:['Live bed board','Nursing station & MAR','OT scheduling & notes','ICU charting'] },
   { icon:'receipt', name:'Bill', title:'Accurate billing, every time',
     desc:'Every service, medicine and bed day posts to the bill automatically. Packages, TPA, deposits and refunds handled with approvals.',
-    pts:['Auto charge posting','Packages & TPA billing','Deposits & refunds','Pharmacy POS'] },
+    pts:['Auto charge posting','PM-JAY / HBP packages','TPA & NHCX claims','Deposits & refunds'] },
   { icon:'heart-handshake', name:'Discharge', title:'Smooth discharge & follow-up',
     desc:'Discharge summaries from templates, final settlement, and follow-up reminders that bring patients back.',
     pts:['Discharge summary templates','Final bill & settlement','Follow-up reminders','Patient feedback'] }
@@ -54,10 +54,10 @@ const ROLES = [
     desc:'Sample tracking, machine results, validation and report delivery in one flow.',
     pts:['Sample collection','Barcode labels','Machine interfacing','Result validation','Report templates','Outsourced tests'],
     mock:{h:'Laboratory',s:'Live',rows:[['Samples collected','142','info'],['In process','28','warn'],['Validated','110','ok'],['Avg. TAT','2.4 hrs','ok']]} },
-  { id:'billing', icon:'shield-check', name:'Billing & TPA', title:'Billing & Insurance Desk',
-    desc:'IPD bills, packages, TPA pre-auth and claim tracking without chasing paper files.',
-    pts:['IPD running bill','Package billing','TPA pre-auth','Claim tracking','Scheme billing','Refunds & approvals'],
-    mock:{h:'TPA Desk',s:'This week',rows:[['Pre-auth pending','3','warn'],['Claims submitted','14','info'],['Settled','₹6.8L','ok'],['Rejected','1','warn']]} },
+  { id:'billing', icon:'shield-check', name:'PM-JAY & TPA', title:'Scheme & Insurance Desk',
+    desc:'PM-JAY and TPA cases from beneficiary check to payment, without chasing paper files.',
+    pts:['PM-JAY beneficiary check','HBP package mapping','Pre-auth & documents','NHCX claims','Query & shortfall tracking','Payment reconciliation'],
+    mock:{h:'PM-JAY & TPA Desk',s:'This week',rows:[['Pre-auth pending','3','warn'],['Claims submitted','14','info'],['Settled','₹6.8L','ok'],['Queries open','2','warn']]} },
   { id:'admin', icon:'crown', name:'Management', title:'Management Dashboard',
     desc:'Occupancy, revenue, doctor performance and pending collections — live, on your phone.',
     pts:['Live occupancy','Department revenue','Doctor-wise OPD','Outstanding & TPA dues','Pharmacy margins','Branch comparison'],
@@ -86,7 +86,8 @@ const MODULES = [
   ['Billing','receipt','OPD & IPD Billing','Auto charge posting, deposits, discounts and refunds.'],
   ['Billing','package','Packages','Surgical and health check-up packages with inclusions.'],
   ['Billing','shield-check','TPA & Insurance','Pre-auth, cashless, reimbursement and claim tracking.'],
-  ['Billing','landmark','Government Schemes','PM-JAY / state scheme billing and documentation.'],
+  ['Billing','landmark','PM-JAY Scheme Desk','Beneficiary check, HBP packages, pre-auth, claims and payment tracking.'],
+  ['Billing','send','NHCX Claims','Pre-auth and claims to PM-JAY and insurers through the National Health Claims Exchange.'],
   ['Billing','credit-card','Online Payments','UPI, cards and payment links for bills and deposits.'],
   ['Billing','calculator','Accounts & Tally','Ledgers, day book and Tally export.'],
   ['Operations','pill','Pharmacy','POS, IPD indents, purchase, batch and expiry control.'],
@@ -94,21 +95,22 @@ const MODULES = [
   ['Operations','briefcase','HR & Payroll','Staff records, rosters, attendance and salary.'],
   ['Operations','sparkles','Housekeeping & CSSD','Bed cleaning, linen and sterilisation tracking.'],
   ['Operations','clipboard-check','Quality & NABH','Indicators, incident reports, audits and consents.'],
-  ['Operations','badge-check','ABDM Integration','ABHA creation, health record sharing and consent.'],
+  ['Front Office','badge-check','ABDM (M1–M3)','ABHA creation, Scan & Share, record linking and consent-based sharing.'],
   ['Operations','bar-chart-3','MIS & Dashboards','100+ reports on revenue, occupancy and performance.'],
   ['Operations','lock-keyhole','Roles & Security','Role-based access, audit trail and daily backups.']
 ];
 
 const FAQS = [
-  ['Is DuoBytes HMS suitable for a small clinic?','Yes. The Clinic plan covers appointments, queue tokens, EMR, e-prescriptions and billing, and can grow into a full hospital setup later without changing software.'],
-  ['Is it ABDM / ABHA compliant?','DuoBytes HMS supports ABHA creation and linking and consent-based health record sharing as part of India\'s Ayushman Bharat Digital Mission.'],
-  ['Can it handle TPA, insurance and government schemes?','Yes — pre-authorisation, cashless and reimbursement claims, package billing and scheme billing such as PM-JAY and state schemes.'],
-  ['Can you connect our lab machines?','Yes. We interface common lab analysers so results post directly into reports, removing manual entry.'],
-  ['Is it cloud-based or installed on our server?','It runs on secure cloud by default, so you can use it from any device. On-premise or private-cloud setup is available for larger hospitals.'],
-  ['Can you migrate data from our current software?','Yes. Our team imports patient records, drug master, stock and tariffs from your existing software or Excel.'],
-  ['How long does implementation take?','Clinics go live in 1–2 days; hospitals typically in 10–15 days, including configuration, data migration and on-site training.'],
-  ['Is patient data secure?','Data is encrypted in transit and at rest, with role-based access, a full audit trail and daily backups on Indian servers.'],
-  ['Do you provide on-site support?','Yes. We provide on-site go-live support and training, plus phone and WhatsApp support afterwards.']
+  ["Is DuoBytes HMS ABDM compliant?","DuoBytes HMS is built for the ABDM milestones that hospital software needs: M1 (ABHA creation, verification and Scan & Share registration), M2 (linking every visit to the patient's ABHA and sharing records in NRCES FHIR format with consent) and M3 (fetching a patient's records from other facilities with consent)."],
+  ["Does it support PM-JAY (Ayushman Bharat) cases?","Yes. The scheme desk covers beneficiary verification, HBP package selection, pre-authorisation with documents, treatment and discharge notes, claim submission, queries and payment reconciliation. It also handles MJPJAY and other state schemes."],
+  ["Can we send PM-JAY pre-auths and claims from the HMS instead of the TMS portal?","Yes, through NHCX (the National Health Claims Exchange). Once your hospital is onboarded on NHCX and mapped by NHA, pre-authorisations and claims go from DuoBytes HMS straight to the PM-JAY TMS – no re-typing into the portal. We guide you through the onboarding."],
+  ["Is an Ayushman card the same as an ABHA?","No. The Ayushman card is the PM-JAY entitlement for cashless treatment; ABHA is the patient's digital health account under ABDM. A PM-JAY patient usually needs both, and DuoBytes HMS records both on the same UHID."],
+  ["What do we need to start with ABDM?","Your facility needs a Health Facility Registry (HFR) ID, and your doctors need Healthcare Professionals Registry (HPR) IDs. We help you register and map them during onboarding."],
+  ["Is DuoBytes HMS suitable for a small clinic?","Yes. The Clinic plan covers ABHA registration, appointments, queue tokens, EMR, e-prescriptions and billing, and can grow into a full hospital setup later without changing software."],
+  ["Can it handle private TPA and insurance claims too?","Yes — pre-authorisation, cashless and reimbursement claims, and package billing for private insurers and TPAs, alongside government schemes."],
+  ["Can you connect our lab machines?","Yes. We interface common lab analysers so results post directly into reports – and into the patient's ABDM-linked diagnostic report."],
+  ["Is patient data secure?","Data is encrypted in transit and at rest, with role-based access, a full audit trail and daily backups on Indian servers. Records are shared under ABDM only against a valid patient consent."],
+  ["How long does implementation take?","Clinics go live in 1–2 days; hospitals typically in 10–15 days, including configuration, ABDM facility setup, data migration and on-site training."]
 ];
 
 // ---------- Shared render engine (DuoBytes product sites) ----------

@@ -439,3 +439,11 @@ input[type=range]{width:100%;accent-color:var(--orange);margin-bottom:22px;heigh
 
 /* fix: chart highlight bar shares .hl class */
 .bars i.hl,.bars i.hl:hover{padding:0;border:0;transform:none;background:var(--grad-o)}
+
+/* Healthcare spotlight */
+.pgrid:has(.feat){grid-template-columns:repeat(3,1fr)}
+.pgrid:has(.feat) .ptile{transform:none}
+.pgrid .ptile.feat{grid-column:1/-1;border:2px solid var(--c);display:grid;grid-template-columns:auto 1fr;column-gap:18px;align-items:center}
+.pgrid .ptile.feat img{grid-row:span 2;margin:0;height:76px}.pgrid .ptile.feat b{font-size:24px;align-self:end}.pgrid .ptile.feat small{align-self:start;font-size:14.5px}
+@media (max-width:600px){.pgrid:has(.feat){grid-template-columns:1fr 1fr 1fr}.pgrid:has(.feat) .ptile:not(.feat) small{display:none}}
+.hero-cta.center{justify-content:center;margin-top:32px}

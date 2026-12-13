@@ -1,5 +1,5 @@
 /* ===== DuoBytes Technologies – site script ===== */
-const CONFIG = { product:'DuoBytes Technologies', subject:'Website enquiry – DuoBytes Technologies', whatsapp:'919000000000' };
+const CONFIG = { product:'DuoBytes Technologies', subject:'Website enquiry – DuoBytes Technologies', whatsapp:'919922802400' };
 
 // ---------- Shared render engine (DuoBytes product sites) ----------
 const $ = s => document.querySelector(s);

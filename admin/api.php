@@ -2,6 +2,7 @@
 /* JSON endpoints for the admin UI (login + CSRF required) */
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/mailer.php';
+require __DIR__ . '/inc/whatsapp.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 if (empty($_SESSION['uid'])) { http_response_code(401); exit(json_encode(['error' => 'Logged out – please log in again.'])); }
@@ -46,6 +47,41 @@ try {
             echo json_encode(send_next((int)$in['id'])); break;
         }
         case 'stats': echo json_encode(campaign_stats((int)$in['id']) + ['today' => sent_today(), 'limit' => (int)setting('daily_limit', '400')]); break;
+        /* ---- WhatsApp ---- */
+        case 'wa_chats': {
+            wa_schema();
+            $rows = q('SELECT wa_id,name,last_at,last_text,unread,last_in FROM ' . t('wa_contacts') . ' ORDER BY last_at DESC LIMIT 300')->fetchAll();
+            foreach ($rows as &$r) { $r['pretty'] = wa_pretty($r['wa_id']); $r['open'] = $r['last_in'] && time() - strtotime($r['last_in']) < WA_FREE_WINDOW; }
+            echo json_encode(['chats' => $rows, 'unread' => array_sum(array_column($rows, 'unread'))]); break;
+        }
+        case 'wa_thread': {
+            wa_schema(); $w = wa_norm((string)$in['wa_id']);
+            $after = (int)($in['after'] ?? 0);
+            $msgs = q('SELECT id,dir,type,body,status,error,created_at FROM ' . t('wa_messages') . ' WHERE wa_id=? AND id>? ORDER BY id DESC LIMIT 200', [$w, $after])->fetchAll();
+            if (!empty($in['read'])) wa_mark_read($w);
+            $c = q('SELECT name FROM ' . t('wa_contacts') . ' WHERE wa_id=?', [$w])->fetch();
+            // statuses of already-shown outgoing messages may have changed
+            $st = q('SELECT id,status,error FROM ' . t('wa_messages') . " WHERE wa_id=? AND dir='out' ORDER BY id DESC LIMIT 40", [$w])->fetchAll();
+            echo json_encode(['wa_id' => $w, 'pretty' => wa_pretty($w), 'name' => $c['name'] ?? '', 'window' => wa_window_left($w),
+                              'messages' => array_reverse($msgs), 'statuses' => $st]); break;
+        }
+        case 'wa_send': {
+            if (!wa_configured()) throw new RuntimeException('Set up WhatsApp in Settings first.');
+            $w = wa_norm((string)$in['wa_id']); wa_schema();
+            if (wa_window_left($w) <= 0) throw new RuntimeException('The 24-hour reply window is closed for this number. Send an approved template instead.');
+            echo json_encode(wa_send_text($w, (string)$in['text'])); break;
+        }
+        case 'wa_templates': echo json_encode(['templates' => wa_templates()]); break;
+        case 'wa_send_template': {
+            if (!wa_configured()) throw new RuntimeException('Set up WhatsApp in Settings first.');
+            $w = wa_norm((string)$in['wa_id']);
+            if (strlen($w) < 11 || strlen($w) > 15) throw new RuntimeException('Enter the mobile number with country code, e.g. 98XXXXXXXX or 9198XXXXXXXX.');
+            echo json_encode(wa_send_template($w, (string)$in['name'], (string)$in['lang'], (array)($in['params'] ?? []), (string)($in['preview'] ?? ''))); break;
+        }
+        case 'wa_test': {
+            $r = wa_api('GET', setting('wa_phone_id') . '?fields=display_phone_number,verified_name,quality_rating,code_verification_status');
+            echo json_encode(['ok' => true, 'msg' => 'Connected: ' . ($r['verified_name'] ?? '') . ' · ' . ($r['display_phone_number'] ?? '') . ' · quality ' . ($r['quality_rating'] ?? 'n/a')]); break;
+        }
         default: http_response_code(400); echo json_encode(['error' => 'Unknown action']);
     }
 } catch (Throwable $ex) {

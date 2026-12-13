@@ -2,6 +2,7 @@
 require __DIR__ . '/inc/bootstrap.php';
 require __DIR__ . '/inc/layout.php';
 require __DIR__ . '/inc/smtp.php';
+require __DIR__ . '/inc/whatsapp.php';
 require_login();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -14,6 +15,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $dmin = max(5, (int)$_POST['delay_min']); set_setting('delay_min', (string)$dmin);
         set_setting('delay_max', (string)max($dmin, (int)$_POST['delay_max']));
         flash('Settings saved. Use "Test connection" to check Gmail login.');
+    }
+    if ($act === 'wa') {
+        foreach (['wa_phone_id', 'wa_waba_id', 'wa_api_version'] as $k) set_setting($k, preg_replace('/[^0-9A-Za-z.]/', '', (string)($_POST[$k] ?? '')));
+        if (($_POST['wa_token'] ?? '') !== '') set_setting('wa_token', encrypt_secret(trim((string)$_POST['wa_token'])));
+        if (($_POST['wa_app_secret'] ?? '') !== '') set_setting('wa_app_secret', encrypt_secret(trim((string)$_POST['wa_app_secret'])));
+        flash('WhatsApp settings saved. Use "Test connection" to check them.');
     }
     if ($act === 'password') {
         $u = q('SELECT * FROM ' . t('users') . ' WHERE id=?', [$_SESSION['uid']])->fetch();
@@ -55,6 +62,20 @@ page_head('Settings', 'settings.php'); ?>
   </form>
 </section>
 <div>
+<section class="card"><h2>WhatsApp Cloud API <?= wa_configured() ? '<span class="badge green">connected</span>' : '' ?></h2>
+  <form method="post" class="stack"><?= csrf_field() ?><input type="hidden" name="act" value="wa">
+    <div class="row2"><label>Phone number ID<input name="wa_phone_id" value="<?= $v('wa_phone_id', '1526007757253578') ?>" placeholder="from WhatsApp Manager"></label>
+      <label>WhatsApp Business Account ID<input name="wa_waba_id" value="<?= $v('wa_waba_id') ?>" placeholder="needed to load templates"></label></div>
+    <label>Permanent access token <?= setting('wa_token') ? '<span class="badge green">saved</span>' : '' ?><input name="wa_token" type="password" autocomplete="new-password" placeholder="<?= setting('wa_token') ? 'leave blank to keep the saved one' : 'System user token (starts with EAA…)' ?>"></label>
+    <div class="row2"><label>App secret <?= setting('wa_app_secret') ? '<span class="badge green">saved</span>' : '' ?><input name="wa_app_secret" type="password" autocomplete="new-password" placeholder="<?= setting('wa_app_secret') ? 'leave blank to keep' : 'App settings › Basic' ?>"></label>
+      <label>Graph API version<input name="wa_api_version" value="<?= $v('wa_api_version', 'v23.0') ?>"></label></div>
+    <h3>Webhook (for receiving messages)</h3>
+    <p class="small">Callback URL: <code><?= e(admin_url()) ?>/wa-webhook.php</code><br>Verify token: <code><?= e(wa_verify_token()) ?></code><br>
+      <span class="muted">Paste both in Meta Developers › your app › WhatsApp › Configuration, then subscribe to the <b>messages</b> field.</span></p>
+    <div class="actions"><button class="btn">Save WhatsApp</button><button type="button" class="btn ghost" id="testWa">Test connection</button></div>
+    <p class="small" id="waMsg"></p>
+  </form>
+</section>
 <section class="card"><h2>Change password</h2>
   <form method="post" class="stack"><?= csrf_field() ?><input type="hidden" name="act" value="password">
     <label>Current password<input name="current" type="password" required autocomplete="current-password"></label>

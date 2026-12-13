@@ -5,7 +5,7 @@ const CONFIG = {
   product: 'DuoBytes FFRS',
   rates: { basic: 299, pro: 499, ent: 799 },
   annualDiscount: 0.15,
-  whatsapp: '919000000000'
+  whatsapp: '919922802400'
 };
 
 const FLOW = [

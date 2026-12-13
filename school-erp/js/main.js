@@ -4,7 +4,7 @@
 const CONFIG = {
   rates: { starter: 10, pro: 8, ent: 6 },   // <=500, 501–1000, 1000+
   annualDiscount: 0.10,
-  whatsapp: '919000000000'                   // demo form submits to this WhatsApp number
+  whatsapp: '919922802400'                   // demo form submits to this WhatsApp number
 };
 
 // ---- Role tabs ----
