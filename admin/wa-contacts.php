@@ -106,10 +106,10 @@ if (isset($_GET['optouts'])):
 <section class="card"><div class="card-h"><h2>Opt-outs (<?= count($rows) ?>)</h2><a href="wa-contacts.php" class="btn sm ghost">← Lists</a></div>
   <p class="muted small">Campaigns never send to these numbers. People are added automatically when they reply STOP, tap "Stop promotions" or block marketing messages in WhatsApp.</p>
   <form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="act" value="optout_add"><input name="phone" placeholder="Mobile number" required><button class="btn sm">Add</button></form>
-  <table class="tbl"><tr><th>Number</th><th>Reason</th><th>Since</th><th></th></tr>
+  <div class="scroll"><table class="tbl"><tr><th>Number</th><th>Reason</th><th>Since</th><th></th></tr>
   <?php foreach ($rows as $r): ?><tr><td><?= e(wa_pretty($r['wa_id'])) ?></td><td><?= e($r['reason']) ?></td><td class="muted small"><?= e(date('d M Y, H:i', strtotime($r['at']))) ?></td>
     <td><form method="post" onsubmit="return confirm('Allow messages to this number again? Only do this if they asked to opt back in.')"><?= csrf_field() ?><input type="hidden" name="act" value="optout_del"><input type="hidden" name="wa_id" value="<?= e($r['wa_id']) ?>"><button class="link">Remove</button></form></td></tr><?php endforeach; ?>
-  </table>
+  </table></div>
 </section>
 <?php page_foot(); exit; endif;
 
@@ -140,9 +140,9 @@ $optN = (int)q('SELECT COUNT(*) FROM ' . t('wa_optouts'))->fetchColumn(); ?>
 <div class="grid2">
 <section class="card"><div class="card-h"><h2>WhatsApp contact lists</h2><a href="?optouts=1" class="btn sm ghost">Opt-outs (<?= $optN ?>)</a></div>
   <?php if (!$lists): ?><p class="muted">No lists yet. Upload an Excel / CSV file with mobile numbers.</p><?php else: ?>
-  <table class="tbl"><tr><th>List</th><th>Contacts</th><th>Created</th><th></th></tr>
+  <div class="scroll"><table class="tbl"><tr><th>List</th><th>Contacts</th><th>Created</th><th></th></tr>
   <?php foreach ($lists as $l): ?><tr><td><a href="?list=<?= $l['id'] ?>"><?= e($l['name']) ?></a></td><td><?= number_format((int)$l['n']) ?></td><td class="muted small"><?= e(date('d M Y', strtotime($l['created_at']))) ?></td>
-    <td><a href="wa-campaigns.php?new=1&list=<?= $l['id'] ?>" class="small">Send campaign</a></td></tr><?php endforeach; ?></table><?php endif; ?>
+    <td><a href="wa-campaigns.php?new=1&list=<?= $l['id'] ?>" class="small">Send campaign</a></td></tr><?php endforeach; ?></table></div><?php endif; ?>
 </section>
 <div>
 <section class="card"><h2>Upload Excel / CSV</h2>

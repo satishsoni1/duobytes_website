@@ -20,10 +20,10 @@ if (!wa_configured()): ?>
     <div id="waChats" class="wa-chats"><p class="muted small">Loading…</p></div>
   </aside>
   <section class="wa-thread card">
-    <div class="wa-head"><div><b id="waName">Select a chat</b><span id="waNum" class="muted small"></span></div><span id="waWin" class="badge grey" hidden></span></div>
+    <div class="wa-head"><button type="button" class="wa-back" id="waBack" aria-label="Back to chats">←</button><div class="wa-who"><b id="waName">Select a chat</b><span id="waNum" class="muted small"></span></div><span id="waWin" class="badge grey" hidden></span></div>
     <div class="wa-msgs" id="waMsgs"><p class="muted small wa-empty">Messages from customers to +91 99228 02400 appear here.</p></div>
     <form class="wa-compose" id="waForm" hidden>
-      <textarea id="waText" rows="2" placeholder="Type a reply… (Enter to send, Shift+Enter for new line)"></textarea>
+      <textarea id="waText" rows="2" placeholder="Type a reply…"></textarea>
       <button class="btn" id="waSend">Send</button>
     </form>
     <div class="wa-tpl" id="waTpl" hidden>

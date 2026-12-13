@@ -64,9 +64,9 @@ $sample = file_get_contents(__DIR__ . '/inc/flow-hms-demo.json'); ?>
 <div class="grid2">
 <section class="card"><h2>WhatsApp Flows (<?= count($flows) ?>)</h2>
   <p class="muted small">Flows are forms inside WhatsApp – demo bookings, enquiries, surveys. Send them with a template that has an "Open Flow" button. Answers arrive in the Inbox.</p>
-  <table class="tbl"><tr><th>Name</th><th>Status</th><th>Category</th></tr>
+  <div class="scroll"><table class="tbl"><tr><th>Name</th><th>Status</th><th>Category</th></tr>
   <?php foreach ($flows as $f): ?><tr><td><a href="?id=<?= e($f['id']) ?>"><?= e($f['name']) ?></a></td><td><?= $badge($f['status']) ?></td><td class="small"><?= e(implode(', ', array_map(fn($c) => WA_FLOW_CATEGORIES[$c] ?? $c, $f['categories'] ?? []))) ?></td></tr><?php endforeach; ?>
-  </table>
+  </table></div>
 </section>
 <section class="card"><h2>New Flow</h2>
   <form method="post" class="stack"><?= csrf_field() ?><input type="hidden" name="act" value="create">

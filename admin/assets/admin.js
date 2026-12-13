@@ -139,11 +139,13 @@ if ($('#wa')) {
     setWindow(r.window);
   };
   const open = async id => {
+    $('#wa').classList.add('open');
     cur = id; lastId = 0; lastDay = ''; $('#waMsgs').innerHTML = '<p class="muted small wa-empty">Loading…</p>';
     history.replaceState(null, '', '?to=' + id); renderChats(); await loadThread(true); loadChats();
   };
 
   $('#waChats').addEventListener('click', e => { const a = e.target.closest('.wa-chat'); if (a) open(a.dataset.id); });
+  $('#waBack').addEventListener('click', () => { $('#wa').classList.remove('open'); cur = null; history.replaceState(null, '', location.pathname); renderChats(); });
   $('#waSearch').addEventListener('input', renderChats);
   $('#waNew').addEventListener('click', () => {
     let d = $('#waSearch').value.replace(/\D/g, ''); if (d.length === 11 && d[0] === '0') d = d.slice(1); if (d.length === 10) d = '91' + d;
@@ -160,7 +162,7 @@ if ($('#wa')) {
     $('#waText').value = ''; loadThread(); loadChats();
   };
   $('#waForm').addEventListener('submit', e => { e.preventDefault(); send(); });
-  $('#waText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+  $('#waText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); send(); } });
 
   /* templates */
   async function loadTemplates() {
