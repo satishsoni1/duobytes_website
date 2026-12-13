@@ -8,7 +8,12 @@ page_head('WhatsApp', 'whatsapp.php');
 echo wa_tabs('whatsapp.php');
 if (!wa_configured()): ?>
 <div class="alert warn">WhatsApp is not connected yet. <a href="settings.php">Add the Phone number ID and access token in Settings</a>.</div>
-<?php endif; ?>
+<?php else: $hook = json_decode((string)setting('wa_hook_last'), true);
+  if (!$hook || !str_starts_with((string)$hook['result'], 'OK')): ?>
+<div class="alert warn"><b>Incoming messages and delivery ticks are not reaching this portal yet.</b>
+  <?= $hook ? 'Last call from Meta: ' . e(date('d M, h:i A', strtotime($hook['at']))) . ' – ' . e($hook['result']) . '.' : 'Meta has never called the webhook.' ?>
+  Go to <a href="settings.php">Settings › WhatsApp › Test connection</a> – it checks and fixes the app subscription and tells you what is missing.</div>
+<?php endif; endif; ?>
 <div class="wa" id="wa" data-open="<?= e(wa_norm((string)($_GET['to'] ?? ''))) ?>">
   <aside class="wa-list card">
     <div class="wa-new"><input id="waSearch" placeholder="Search or new number (98XXXXXXXX)"><button class="btn sm" id="waNew">New chat</button></div>

@@ -88,6 +88,15 @@ try {
             $saved = setting('wa_waba_id');
             try { $w = wa_find_waba($saved); if ($w === $saved) $msg .= ' · Business Account ID OK'; else { set_setting('wa_waba_id', $w); $msg .= " · Business Account ID set to $w" . ($saved ? " (the saved $saved was not the WhatsApp account)" : ''); } }
             catch (Throwable $e) { $msg .= ' · ' . $e->getMessage(); }
+            // the WhatsApp account must have our app subscribed, or Meta never calls the webhook
+            try {
+                $w = wa_waba(); $app = wa_app_id();
+                $subs = array_map(fn($a) => (string)($a['whatsapp_business_api_data']['id'] ?? $a['id'] ?? ''), wa_api('GET', "$w/subscribed_apps")['data'] ?? []);
+                if (in_array($app, $subs, true)) $msg .= ' · App subscribed to the WhatsApp account ✓';
+                else { wa_api('POST', "$w/subscribed_apps"); $msg .= ' · App was NOT subscribed to the WhatsApp account – subscribed it now ✓ (incoming messages should start arriving)'; }
+            } catch (Throwable $e) { $msg .= ' · Could not check the app subscription: ' . $e->getMessage(); }
+            $h = json_decode((string)setting('wa_hook_last'), true);
+            $msg .= ' · Webhook: ' . ($h ? 'last call ' . date('d M, h:i A', strtotime($h['at'])) . ' – ' . $h['result'] : 'Meta has never called it yet (check Callback URL, Verify and save, and the "messages" field)');
             echo json_encode(['ok' => true, 'msg' => $msg]); break;
         }
         default: http_response_code(400); echo json_encode(['error' => 'Unknown action']);
