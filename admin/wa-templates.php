@@ -31,9 +31,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $b = ['type' => 'BODY', 'text' => $body];
             preg_match_all('/\{\{(\d+)\}\}/', $body, $m);
+            if (preg_match('/\{\{(?!\d+\}\})[^{}]*\}\}/', $body, $bad)) throw new RuntimeException("Write variables as {{1}}, {{2}} … with no spaces or words inside the braces – found {$bad[0]}.");
             if ($m[1]) {
-                $n = max(array_map('intval', $m[1])); $ex = [];
-                for ($i = 1; $i <= $n; $i++) { $v = trim((string)($_POST['ex'][$i] ?? '')); if ($v === '') throw new RuntimeException("Give an example value for {{{$i}}} – Meta needs it to review the template."); $ex[] = $v; }
+                $used = array_unique(array_map('intval', $m[1])); sort($used); $n = max($used);
+                if ($used !== range(1, $n)) throw new RuntimeException('Number the variables 1, 2, 3 … with no gaps – the body uses {{' . implode('}}, {{', $used) . '}} but not {{' . implode('}}, {{', array_diff(range(1, $n), $used)) . '}}. Renumber them (e.g. change {{3}} to {{2}}).');
+                $ex = [];
+                for ($i = 1; $i <= $n; $i++) {
+                    $v = trim((string)($_POST['ex'][$i] ?? ''));
+                    if ($v === '' || !preg_match('/[\p{L}\p{N}]/u', $v)) throw new RuntimeException("Give a realistic example value for {{{$i}}} (letters or numbers, e.g. a hospital name) – Meta needs it to review the template.");
+                    $ex[] = $v;
+                }
                 $b['example'] = ['body_text' => [$ex]];
             }
             $comp[] = $b;

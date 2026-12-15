@@ -227,7 +227,8 @@ if ($('#tplForm')) {
     // example inputs for {{n}}
     document.querySelectorAll('#tEx input').forEach(i => exVals[i.dataset.n] = i.value);
     const n = waVars($('#tBody').value);
-    $('#tEx').innerHTML = Array.from({ length: n }, (_, i) => `<label>Example for {{${i + 1}}}<input name="ex[${i + 1}]" data-n="${i + 1}" value="${waEsc(exVals[i + 1] || '')}" required></label>`).join('');
+    const used = new Set([...$('#tBody').value.matchAll(/\{\{(\d+)\}\}/g)].map(m => +m[1]));
+    $('#tEx').innerHTML = Array.from({ length: n }, (_, i) => `<label>Example for {{${i + 1}}}${used.has(i + 1) ? '' : ` <small style="color:#b42318">– {{${i + 1}}} is not in the body: renumber the variables 1, 2, 3 … with no gaps</small>`}<input name="ex[${i + 1}]" data-n="${i + 1}" value="${waEsc(exVals[i + 1] || '')}" required></label>`).join('');
     rows.forEach(r => {
       const ty = r.querySelector('.bType').value;
       r.querySelector('.bVal').hidden = !['URL', 'PHONE_NUMBER'].includes(ty);
@@ -245,7 +246,7 @@ if ($('#tplForm')) {
       buttons: rows.map(r => r.querySelector('.bType').value ? icon[r.querySelector('.bType').value] + (r.querySelector('.bText').value || 'Button') : '').filter(Boolean)
     });
   };
-  $('#tplForm').addEventListener('input', e => { if (e.target.id === 'tBody') { const before = $('#tEx').children.length; if (waVars($('#tBody').value) !== before) return sync(); } preview(); });
+  $('#tplForm').addEventListener('input', e => { if (e.target.id === 'tBody') return sync(); preview(); });
   $('#tplForm').addEventListener('change', sync);
   $('#tplSample').addEventListener('click', () => {
     $('#tName').value = 'hms_abdm_pmjay_demo'; $('#tCat').value = 'MARKETING'; $('#tLang').value = 'en';
